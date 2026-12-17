@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MahadMoney: kelola keuangan dengan rumus 50/30/20 harian/bulanan, tabungan, dan dana wajib yang terpisah.">
+  <meta name="google-site-verification" content="ISI_KODE_VERIFIKASI_GOOGLE_SEARCH_CONSOLE_DI_SINI">
+  <title>MahadMoney — Kelola Saku 50/30/20 &amp; Dana Wajib</title>
+  <meta name="theme-color" content="#1E3A5F">
+  <link rel="icon" type="image/svg+xml" href="logo-mahadmoney.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar" id="topbar" hidden>
+      <div class="brand">
+        <img src="logo-mahadmoney.svg" alt="Logo MahadMoney" class="brand-logo-img">
+        <div>
+          <div class="brand-title">MahadMoney</div>
+          <div class="brand-sub" id="topbar-sub">BERANDA</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btn-goto-tabungan" title="Tabungan" aria-label="Tabungan">🐷</button>
+        <button type="button" class="icon-btn" id="btn-goto-dana" title="Dana Wajib" aria-label="Dana Wajib">🔒</button>
+        <button type="button" class="icon-btn" id="btn-logout" title="Akun" aria-label="Akun">👤</button>
+      </div>
+    </header>
+
+    <main class="main-wrap">
+      <div id="alert-box"></div>
+
+      <!-- 1. HALAMAN LOGIN -->
+      <section id="page-login" class="screen" hidden>
+        <div class="screen-head-center">
+          <div class="wallet-badge">
+            <img src="logo-mahadmoney.svg" alt="MahadMoney" class="badge-logo-img">
+            <span class="dot-online"></span>
+          </div>
+          <div class="pill-teal">MAHADMONEY • 50 / 30 / 20</div>
+          <h1>Masuk</h1>
+          <p class="desc-center">Masuk dengan akun email terdaftar atau lanjut ke Mode Tamu.</p>
+        </div>
+
+        <form id="form-login" class="card">
+          <label for="login-id">Email</label>
+          <input id="login-id" type="email" placeholder="nama@email.com" required>
+
+          <label for="login-pass">Kata Sandi</label>
+          <input id="login-pass" type="password" placeholder="Kata sandi" required>
+
+          <div class="row-between">
+            <label class="check-inline"><input type="checkbox" id="remember-me" checked> Ingat perangkat</label>
+            <a href="#register" id="link-lupa" class="link-teal">Daftar</a>
+          </div>
+
+          <button type="submit" class="btn-primary" id="btn-login-submit">Masuk &rarr;</button>
+
+          <div class="sub-box-teal">
+            <div class="mute-sm">Belum punya akun?</div>
+            <button type="button" class="btn-outline-teal" id="btn-to-register">Registrasi Akun</button>
+          </div>
+        </form>
+
+        <button type="button" class="btn-white-card" id="btn-guest-mode">Mode Tamu</button>
+      </section>
+
+      <!-- 2. HALAMAN REGISTRASI -->
+      <section id="page-register" class="screen" hidden>
+        <div class="top-nav-back">
+          <button type="button" class="back-btn" id="btn-back-login">&larr;</button>
+          <strong>Registrasi</strong>
+        </div>
+
+        <h2>Buat Akun</h2>
+        <p class="mute-sm">Daftarkan email aktif untuk sinkronisasi akun.</p>
+
+        <form id="form-register">
+          <div class="card">
+            <label for="reg-name">Nama</label>
+            <input id="reg-name" placeholder="Ahmad Fauzi" required>
+
+            <label for="reg-email">Email Aktif</label>
+            <input id="reg-email" type="email" placeholder="ahmad@email.com" required>
+
+            <label for="reg-pass">Kata Sandi</label>
+            <input id="reg-pass" type="password" minlength="6" placeholder="Minimal 6 karakter" required>
+          </div>
+
+          <button type="submit" class="btn-primary" id="btn-reg-submit">Daftar &rarr;</button>
+          <p class="center-text">Sudah punya akun? <a href="#login" id="link-to-login" class="link-teal">Masuk</a></p>
+        </form>
+      </section>
+
+      <!-- 3. LOBI -->
+      <section id="page-lobby" class="screen" hidden>
+        <div class="screen-head-center">
+          <div class="wallet-badge navy">
+            <img src="logo-mahadmoney.svg" alt="MahadMoney" class="badge-logo-img">
+            <span class="dot-online"></span>
+          </div>
+          <h1 id="lobby-welcome">Ahlan,<br>Ahmad Fauzi</h1>
+          <div class="teal-sub" id="lobby-meta">ahmad@email.com</div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <strong>Aturan Alokasi 50 / 30 / 20</strong>
+            <span class="pill-grey">DI LUAR DANA WAJIB</span>
+          </div>
+          <div class="grid-3" style="margin-top:12px">
+            <div class="mini-stat-box">
+              <div class="mute-xs">Kebutuhan</div>
+              <div class="num-sm">50%</div>
+              <div class="teal-xs">Makan &amp; wajib</div>
+            </div>
+            <div class="mini-stat-box">
+              <div class="mute-xs">Keinginan</div>
+              <div class="num-sm">30%</div>
+              <div class="orange-xs">Jajan &amp; gaya</div>
+            </div>
+            <div class="mini-stat-box">
+              <div class="mute-xs">Tabungan</div>
+              <div class="num-sm">20%</div>
+              <div class="blue-xs">Masa depan</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card feat-row">
+          <div class="feat-ico navy">🔒</div>
+          <div>
+            <strong>Dana Wajib Terpisah</strong>
+            <div class="mute-xs">Beras, kas lantai, kebersihan, galon bisa diisi bertahap / dicicil</div>
+          </div>
+        </div>
+
+        <div class="card feat-row">
+          <div class="feat-ico teal">📅</div>
+          <div>
+            <strong>Mode Harian &amp; Bulanan</strong>
+            <div class="mute-xs">Lihat jatah 50/30/20 per hari atau per bulan dengan rapi</div>
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary" id="btn-lobby-start">Mulai &rarr;</button>
+      </section>
+
+      <!-- 4. SETUP AWAL BULAN (1/2) -->
+      <section id="page-setup1" class="screen" hidden>
+        <div class="row-between">
+          <span class="pill-grey">LANGKAH 1 / 2</span>
+          <span class="mute-xs">50%</span>
+        </div>
+        <div class="step-bar"><i style="width:50%"></i></div>
+        <h2>Atur Bulan Ini</h2>
+
+        <div class="card">
+          <label for="setup-saku" style="margin-top:0">Uang Saku / Pemasukan Bulan Ini (Rp)</label>
+          <div class="input-icon-wrap big-wrap">
+            <span class="in-ico big-rp">Rp</span>
+            <input id="setup-saku" class="input-big-num money-input" type="text" inputmode="numeric" placeholder="0" value="1.300.000" required>
+          </div>
+          <div class="mute-xs" style="margin-top:8px">
+            Dana Wajib di bawah <strong>dipisahkan terlebih dahulu</strong>. Sisa saku bersih baru dibagi dengan rumus <strong>50 / 30 / 20</strong>.
+          </div>
+        </div>
+
+        <div class="row-between" style="margin:14px 0 8px">
+          <strong>Target Dana Wajib Bulanan 🔒</strong>
+          <span class="pill-grey">Terpisah dari 50/30/20</span>
+        </div>
+
+        <div class="card fee-list-card">
+          <div class="fee-item">
+            <strong>🍚 Beras</strong>
+            <div class="rp-inline-box">
+              <span class="rp-prefix">Rp</span>
+              <input type="text" inputmode="numeric" class="fee-input money-input" data-fee="Beras" placeholder="0" value="60.000">
+            </div>
+          </div>
+          <div class="fee-item">
+            <strong>🏢 Kas lantai</strong>
+            <div class="rp-inline-box">
+              <span class="rp-prefix">Rp</span>
+              <input type="text" inputmode="numeric" class="fee-input money-input" data-fee="Kas lantai" placeholder="0" value="30.000">
+            </div>
+          </div>
+          <div class="fee-item">
+            <strong>🧹 Kebersihan</strong>
+            <div class="rp-inline-box">
+              <span class="rp-prefix">Rp</span>
+              <input type="text" inputmode="numeric" class="fee-input money-input" data-fee="Kebersihan" placeholder="0" value="20.000">
+            </div>
+          </div>
+          <div class="fee-item">
+            <strong>💧 Galon</strong>
+            <div class="rp-inline-box">
+              <span class="rp-prefix">Rp</span>
+              <input type="text" inputmode="numeric" class="fee-input money-input" data-fee="Galon" placeholder="0" value="50.000">
+            </div>
+          </div>
+        </div>
+
+        <div class="card summary-calc">
+          <div class="row-between">
+            <span class="mute-sm">Sisa Saku Bersih (untuk 50/30/20)</span>
+            <strong id="setup1-net-saku">Rp 1.140.000</strong>
+          </div>
+          <div class="rule-strip" id="setup1-rule-strip"></div>
+          <div class="row-between" style="margin-top:12px">
+            <div>
+              <div class="mute-xs">Limit Belanja Harian (Sisa Saku &divide; 30)</div>
+              <div class="big-num teal" id="setup1-daily">Rp 38.000 <small>/ hari</small></div>
+            </div>
+            <span class="pill-teal">30 Hari</span>
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary" id="btn-setup1-next">Lanjut &rarr;</button>
+      </section>
+
+      <!-- 5. KONFIRMASI KUNCI DANA (2/2) -->
+      <section id="page-setup2" class="screen" hidden>
+        <div class="row-between">
+          <span class="pill-grey">LANGKAH 2 / 2</span>
+          <span class="mute-xs">100%</span>
+        </div>
+        <div class="step-bar"><i style="width:100%"></i></div>
+        <h2>Konfirmasi Dana</h2>
+
+        <div class="card highlight-teal">
+          <div class="row-between">
+            <div>
+              <div class="mute-xs">TARGET DANA WAJIB (TERPISAH)</div>
+              <div class="big-num" id="setup2-total-fee">Rp 160.000</div>
+            </div>
+            <span class="pill-teal">🔒 CICILABLE</span>
+          </div>
+        </div>
+
+        <div class="card" id="setup2-checklist"></div>
+
+        <div class="card" id="setup2-budget-rule"></div>
+
+        <button type="button" class="btn-primary" id="btn-confirm-lock">🔒 Simpan &amp; Mulai</button>
+        <button type="button" class="btn-ghost" id="btn-setup2-back">&larr; Kembali</button>
+      </section>
+
+      <!-- 6. BERANDA -->
+      <section id="page-beranda" class="screen" hidden>
+        <div class="row-between">
+          <div>
+            <h2 style="margin:0" id="home-greeting">Halo, Mahad 👋</h2>
+            <p class="mute-sm" style="margin:2px 0 10px">Ringkasan saku bersih &amp; jatah hari ini</p>
+          </div>
+          <button type="button" class="icon-btn" id="btn-goto-setup" title="Atur Bulan">📅</button>
+        </div>
+
+        <div class="card hero-card">
+          <div class="row-between">
+            <span class="mute-sm">Sisa limit hari ini</span>
+            <span class="pill-teal">AKTIF</span>
+          </div>
+          <div class="big-num xl" id="home-limit">Rp 38.000</div>
+          <div class="prog-track"><i id="home-prog-bar" style="width:0%"></i></div>
+          <div class="row-between" style="margin-top:8px">
+            <span class="mute-xs" id="home-used-txt">Terpakai 0% (Rp 0)</span>
+            <strong class="teal-xs" id="home-rem-txt">sisa Rp 38.000</strong>
+          </div>
+        </div>
+
+        <div class="card warn-orange" id="home-warn-banner" hidden>
+          <div class="feat-row" style="padding:0;border:0;margin:0">
+            <div class="feat-ico orange">⚠️</div>
+            <div>
+              <strong style="color:#E76F51">Limit Menipis</strong>
+              <p class="mute-sm" id="home-warn-text" style="margin:2px 0 0"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <strong>Alokasi 50 / 30 / 20</strong>
+              <div class="mute-xs" id="home-rule-sub">Dihitung dari sisa saku bersih (tanpa Dana Wajib)</div>
+            </div>
+            <div class="seg-mini" role="tablist">
+              <button type="button" class="seg-btn active" id="btn-rule-harian">Harian</button>
+              <button type="button" class="seg-btn" id="btn-rule-bulanan">Bulanan</button>
+            </div>
+          </div>
+          <div class="rule-grid" id="home-503020-grid" style="margin-top:12px"></div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:12px">
+          <div class="card compact-card clickable" id="home-tabungan-card" style="margin-bottom:0">
+            <div class="row-between">
+              <span class="mute-xs">🐷 TABUNGAN</span>
+              <span class="blue-xs">&rsaquo;</span>
+            </div>
+            <div class="num-md" id="home-tabungan-amt" style="margin:6px 0 2px">Rp 0</div>
+            <div class="mute-xs" id="home-tabungan-sub">Target 20%/bln</div>
+          </div>
+
+          <div class="card compact-card clickable" id="home-locked-card" style="margin-bottom:0">
+            <div class="row-between">
+              <span class="mute-xs">🔒 DANA WAJIB</span>
+              <span class="teal-xs">&rsaquo;</span>
+            </div>
+            <div class="num-md" id="home-locked-amt" style="margin:6px 0 2px">Rp 0 / Rp 0</div>
+            <div class="prog-track" style="height:6px;margin-top:6px"><i id="home-dana-bar" style="width:0%"></i></div>
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary fab-btn" id="btn-home-catat">+ Catat Transaksi</button>
+      </section>
+
+      <!-- 7. CATAT TRANSAKSI (DENGAN RESET INPUT & HAPUS TRANSAKSI HARIAN) -->
+      <section id="page-catat" class="screen" hidden>
+        <div class="row-between">
+          <h2>Catat Transaksi</h2>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button type="button" class="btn-reset-soft" id="btn-reset-catat-input">Reset Input</button>
+            <span class="pill-teal" id="catat-mode-badge">CEPAT</span>
+          </div>
+        </div>
+
+        <div class="mode-switch" role="tablist">
+          <button type="button" class="mode-btn active" id="tab-mode-cepat" data-mode="cepat">⚡ Transaksi Cepat</button>
+          <button type="button" class="mode-btn" id="tab-mode-manual" data-mode="manual">✍️ Input Manual</button>
+        </div>
+
+        <!-- FORM 1: TRANSAKSI CEPAT -->
+        <form id="form-catat-cepat" class="card">
+          <div class="row-between">
+            <label for="catat-cepat-input" style="margin:0">Tulis Transaksi Sekaligus</label>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="link-btn-sm" id="btn-contoh-cepat">Isi contoh</button>
+              <button type="button" class="link-btn-sm danger-txt" id="btn-clear-cepat">Kosongkan</button>
+            </div>
+          </div>
+          <textarea id="catat-cepat-input" rows="3" placeholder="Contoh: makan siang 12rb, nabung 20rb, kopi jajan 10rb"></textarea>
+          <div class="mute-xs" style="margin-top:6px">Otomatis masuk ke <strong>Kebutuhan</strong>, <strong>Keinginan</strong>, atau <strong>Tabungan</strong>.</div>
+
+          <div class="quick-preview-wrap">
+            <div class="row-between" style="margin-bottom:6px">
+              <span class="mute-xs">TERDETEKSI (<strong id="cepat-count">0</strong> ITEM)</span>
+              <strong class="teal-xs" id="cepat-total-amt">Rp 0</strong>
+            </div>
+            <div id="cepat-detected-list" class="detected-list">
+              <div class="mute-xs">Ketik transaksi di atas untuk melihat rincian...</div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary">Periksa &amp; Simpan &rarr;</button>
+        </form>
+
+        <!-- FORM 2: INPUT MANUAL -->
+        <form id="form-catat-manual" class="card" hidden>
+          <label for="manual-note" style="margin-top:0">Nama / Keterangan</label>
+          <input id="manual-note" placeholder="Contoh: Makan siang warteg, jajan boba, atau nabung">
+
+          <div class="grid-2">
+            <div>
+              <label for="manual-amt">Nominal (Rp)</label>
+              <div class="input-icon-wrap">
+                <span class="in-ico" style="font-weight:800;font-size:.82rem;color:var(--navy)">Rp</span>
+                <input id="manual-amt" class="money-input" type="text" inputmode="numeric" placeholder="0">
+              </div>
+            </div>
+            <div>
+              <label for="manual-date">Tanggal</label>
+              <input id="manual-date" type="date">
+            </div>
+          </div>
+
+          <label>Kategori (50 / 30 / 20)</label>
+          <div class="chip-row" id="manual-cat-chips">
+            <button type="button" class="cat-chip active" data-cat="Kebutuhan">🏠 Kebutuhan (50%)</button>
+            <button type="button" class="cat-chip" data-cat="Keinginan">🛍️ Keinginan (30%)</button>
+            <button type="button" class="cat-chip" data-cat="Tabungan">🐷 Tabungan (20%)</button>
+          </div>
+
+          <div class="grid-2" style="margin-top:12px">
+            <button type="submit" class="btn-primary" style="margin-top:0">Lanjut Periksa &rarr;</button>
+            <button type="button" class="btn-white-card" id="btn-reset-manual">Reset Form</button>
+          </div>
+        </form>
+
+        <div class="row-between" style="margin:14px 0 8px">
+          <strong>Hari Ini</strong>
+          <span class="mute-xs" id="catat-today-sum">0 • Rp 0</span>
+        </div>
+        <div class="card" id="catat-today-list"></div>
+      </section>
+
+      <!-- 8. PERIKSA HASILNYA -->
+      <section id="page-periksa" class="screen" hidden>
+        <div class="row-between">
+          <h2>Periksa Transaksi</h2>
+          <span class="pill-teal" id="periksa-mode-badge">Cepat</span>
+        </div>
+
+        <div class="card" id="periksa-source-card">
+          <div class="row-between"><span class="mute-xs">INPUT ASLI</span><span class="mute-xs" id="periksa-date-badge">Hari ini</span></div>
+          <div class="quote-box" id="periksa-quote"></div>
+        </div>
+
+        <div id="periksa-items-container"></div>
+
+        <div class="card highlight-teal">
+          <div class="row-between">
+            <strong id="periksa-total-count">Total (1 item)</strong>
+            <div class="big-num" style="font-size:1.45rem" id="periksa-total-amt">Rp 0</div>
+          </div>
+        </div>
+
+        <div class="card warn-orange" id="periksa-anom-box" hidden>
+          <strong style="color:#E76F51">⚠️ Di Atas Rata-Rata</strong>
+          <p class="mute-sm" id="periksa-anom-text" style="margin:4px 0 0"></p>
+        </div>
+
+        <button type="button" class="btn-primary" id="btn-periksa-save">Simpan Semua</button>
+        <button type="button" class="btn-ghost" id="btn-periksa-back">&larr; Batal &amp; Tulis Ulang</button>
+      </section>
+
+      <!-- 9. RIWAYAT TRANSAKSI + KALENDER + HAPUS / RESET TRANSAKSI -->
+      <section id="page-riwayat" class="screen" hidden>
+        <div class="row-between">
+          <h2 style="margin:0">Riwayat &amp; Kalender</h2>
+          <button type="button" class="btn-reset-danger" id="btn-reset-all-tx">Reset Transaksi</button>
+        </div>
+
+        <div class="card calendar-card" style="margin-top:10px">
+          <div class="row-between" style="margin-bottom:8px">
+            <button type="button" class="cal-nav-btn" id="cal-prev">&larr;</button>
+            <strong id="cal-month-label" style="color:var(--navy)">Desember 2026</strong>
+            <button type="button" class="cal-nav-btn" id="cal-next">&rarr;</button>
+          </div>
+          <div class="cal-weekdays">
+            <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+          </div>
+          <div class="cal-grid" id="cal-grid"></div>
+          <div class="row-between" style="margin-top:8px">
+            <span class="mute-xs" id="cal-selected-info">Menampilkan semua tanggal bulan ini</span>
+            <button type="button" class="link-btn-sm" id="cal-clear-day" hidden>Tampilkan sebulan</button>
+          </div>
+        </div>
+
+        <div class="chip-row" id="riwayat-filters">
+          <button type="button" class="cat-chip active" data-filter="">Semua</button>
+          <button type="button" class="cat-chip" data-filter="Kebutuhan">Kebutuhan</button>
+          <button type="button" class="cat-chip" data-filter="Keinginan">Keinginan</button>
+          <button type="button" class="cat-chip" data-filter="Tabungan">Tabungan</button>
+          <button type="button" class="cat-chip" data-filter="Janggal">Tinggi</button>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <div class="row-between">
+            <div>
+              <div class="mute-xs" id="riw-period-label">BULAN INI</div>
+              <div class="big-num" id="riw-month-total">Rp 0</div>
+            </div>
+            <span class="pill-grey" id="riw-anom-count">0 TINGGI</span>
+          </div>
+        </div>
+
+        <div class="card tower-stat-card" style="margin-top:12px">
+          <div class="row-between" style="margin-bottom:6px">
+            <div>
+              <strong style="color:var(--navy)">Diagram Statistik Menara Pengeluaran</strong>
+              <div class="mute-xs" id="riw-tower-sub">Tinggi menara sesuai uang keluar per hari</div>
+            </div>
+            <span class="pill-teal" id="riw-tower-max-label">Max: Rp 0</span>
+          </div>
+          <div class="tower-chart-wrap" id="riwayat-tower-chart"></div>
+        </div>
+
+        <div id="riwayat-grouped"></div>
+      </section>
+
+      <!-- 10. STATISTIK -->
+      <section id="page-statistik" class="screen" hidden>
+        <div class="row-between">
+          <h2 style="margin:0">Statistik &amp; Prediksi</h2>
+          <span class="pill-teal" id="stat-period-badge">BULANAN</span>
+        </div>
+
+        <div class="mode-switch" style="margin-top:10px" role="tablist">
+          <button type="button" class="mode-btn" id="tab-stat-mingguan" data-period="mingguan">Mingguan (7 Hari)</button>
+          <button type="button" class="mode-btn active" id="tab-stat-bulanan" data-period="bulanan">Bulanan</button>
+        </div>
+
+        <div class="card warn-orange">
+          <div class="row-between">
+            <strong style="color:#E76F51">Prediksi Keuangan</strong>
+            <span class="pill-grey" id="stat-status-pill">AMAN</span>
+          </div>
+          <h3 style="margin:6px 0 4px;font-size:1rem" id="stat-forecast-title">Estimasi aman sampai akhir bulan</h3>
+          <p class="mute-sm" id="stat-forecast-desc" style="margin:0"></p>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <strong>Diagram Bulat (50 / 30 / 20)</strong>
+            <span class="teal-xs" id="stat-donut-total">Rp 0</span>
+          </div>
+          <div class="donut-layout" id="stat-donut-wrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <strong>Tren &amp; Proyeksi Saldo</strong>
+            <span class="teal-xs" id="stat-proj-end">Sisa akhir: Rp 0</span>
+          </div>
+          <div class="mute-xs" style="margin-top:2px">Garis solid: realisasi • Garis putus: proyeksi laju pengeluaran</div>
+          <div id="stat-trend-chart" class="trend-chart-wrap" style="margin-top:10px"></div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <strong id="stat-bar-title">Grafik 7 Hari Terakhir</strong>
+            <span class="teal-xs" id="stat-limit-label">Limit Rp 38.000</span>
+          </div>
+          <div id="stat-chart-7d" class="chart-box" style="margin-top:8px"></div>
+        </div>
+      </section>
+
+      <!-- 11. DANA WAJIB -->
+      <section id="page-dana" class="screen" hidden>
+        <div class="top-nav-back">
+          <button type="button" class="back-btn" id="btn-dana-back">&larr;</button>
+          <strong>Dana Wajib (Terpisah)</strong>
+        </div>
+
+        <div class="card highlight-teal">
+          <div class="row-between">
+            <span class="teal-xs">PROGRES TERKUMPUL</span>
+            <span class="pill-teal">DI LUAR 50/30/20</span>
+          </div>
+          <div class="big-num" style="margin-top:4px" id="dana-total-collected">Rp 0</div>
+          <div class="row-between" style="margin-top:8px">
+            <span class="mute-xs" id="dana-total-target-lbl">Dari target Rp 160.000</span>
+            <strong class="teal-xs" id="dana-prog-pct">0%</strong>
+          </div>
+          <div class="prog-track"><i id="dana-prog-bar" style="width:0%"></i></div>
+        </div>
+
+        <form id="form-dana-setor" class="card">
+          <div class="row-between" style="margin-bottom:4px">
+            <strong style="font-size:.92rem">Isi Dana Wajib (Cicil / Sedikit demi sedikit)</strong>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="dana-select-pos">Pilih Pos</label>
+              <select id="dana-select-pos">
+                <option value="Beras">🍚 Beras</option>
+                <option value="Kas lantai">🏢 Kas lantai</option>
+                <option value="Kebersihan">🧹 Kebersihan</option>
+                <option value="Galon">💧 Galon</option>
+              </select>
+            </div>
+            <div>
+              <label for="dana-setor-amt">Nominal Setor (Rp)</label>
+              <input id="dana-setor-amt" class="money-input" type="text" inputmode="numeric" placeholder="Contoh: 10.000" required>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary" style="margin-top:12px">+ Setor ke Dana Wajib</button>
+        </form>
+
+        <div id="dana-cards-list"></div>
+      </section>
+
+      <!-- 12. TABUNGAN -->
+      <section id="page-tabungan" class="screen" hidden>
+        <div class="top-nav-back">
+          <button type="button" class="back-btn" id="btn-tabungan-back">&larr;</button>
+          <strong>Tabungan</strong>
+        </div>
+
+        <div class="card highlight-blue">
+          <div class="row-between">
+            <span class="blue-xs">TOTAL SALDO TABUNGAN</span>
+            <span class="pill-blue">TARGET 20%</span>
+          </div>
+          <div class="big-num blue" style="margin-top:4px" id="tab-total-balance">Rp 0</div>
+          <div class="row-between" style="margin-top:10px">
+            <span class="mute-xs" id="tab-target-label">Target bulan ini: Rp 0</span>
+            <strong class="blue-xs" id="tab-target-pct">0%</strong>
+          </div>
+          <div class="prog-track"><i id="tab-target-bar" class="blue-fill" style="width:0%"></i></div>
+        </div>
+
+        <form id="form-tabungan-aksi" class="card">
+          <label for="tab-amount" style="margin-top:0">Nominal Tabungan (Rp)</label>
+          <div class="input-icon-wrap">
+            <span class="in-ico" style="font-weight:800;font-size:.82rem;color:var(--navy)">Rp</span>
+            <input id="tab-amount" class="money-input" type="text" inputmode="numeric" placeholder="0" required>
+          </div>
+
+          <label for="tab-note">Catatan Tujuan</label>
+          <input id="tab-note" placeholder="Contoh: Dana darurat, beli buku, atau celengan">
+
+          <div class="grid-2" style="margin-top:12px">
+            <button type="submit" class="btn-primary" id="btn-tab-setor" style="margin-top:0">+ Menabung</button>
+            <button type="button" class="btn-outline-blue" id="btn-tab-tarik" style="margin-top:0">- Tarik Tabungan</button>
+          </div>
+        </form>
+
+        <div class="row-between" style="margin:12px 0 8px">
+          <strong>Riwayat Tabungan</strong>
+          <span class="mute-xs" id="tab-history-count">0 catatan</span>
+        </div>
+        <div class="card" id="tab-history-list"></div>
+      </section>
+    </main>
+
+    <!-- BOTTOM NAV -->
+    <nav class="bottom-nav" id="bottom-nav" hidden>
+      <a href="#beranda" data-page="beranda" class="on"><span>🏛️</span>Beranda</a>
+      <a href="#catat" data-page="catat"><span>📝</span>Catat</a>
+      <a href="#riwayat" data-page="riwayat"><span>🧾</span>Riwayat</a>
+      <a href="#statistik" data-page="statistik"><span>📊</span>Statistik</a>
+    </nav>
+  </div>
+
+  <!-- Firebase Auth & Firestore SDK (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
