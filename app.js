@@ -26,7 +26,8 @@ if (FIREBASE_ENABLED) {
   } catch (e) {}
 }
 
-const STORAGE_KEY = "mahadmoney_v10_xampp";
+const STORAGE_KEY = "mahadmoney_v11_accounts";
+const LEGACY_STORAGE_KEY = "mahadmoney_v10_xampp";
 const CATS = ["Kebutuhan", "Keinginan", "Tabungan"];
 const RULE_RATIOS = { "Kebutuhan": 0.50, "Keinginan": 0.30, "Tabungan": 0.20 };
 const CAT_COLORS = { "Kebutuhan": "#2A9D8F", "Keinginan": "#E76F51", "Tabungan": "#2563EB" };
@@ -48,6 +49,78 @@ function migrateCategory(cat) {
   return "Kebutuhan";
 }
 
+async function hashPassword(str) {
+  const txt = String(str || "");
+  if (window.crypto && window.crypto.subtle) {
+    const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode("mm_v11:" + txt));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  // Fallback deterministic hash for older non-HTTPS contexts
+  let h = 5381;
+  for (let i = 0; i < txt.length; i++) h = ((h << 5) + h) ^ txt.charCodeAt(i);
+  return "fb_" + (h >>> 0).toString(16);
+}
+
+function emptyUserData() {
+  return { setup: null, feeContributions: {}, transactions: [] };
+}
+
+function createEmptyStore() {
+  return { accounts: {}, sessionEmail: null };
+}
+
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        accounts: parsed.accounts && typeof parsed.accounts === "object" ? parsed.accounts : {},
+        sessionEmail: parsed.sessionEmail || null
+      };
+    }
+    // Migrate legacy v10 single-user localStorage data into a guest/legacy profile once
+    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw);
+      const store = createEmptyStore();
+      const email = (legacy.user && legacy.user.email ? legacy.user.email : "tamu@mahadmoney.local").toLowerCase();
+      store.accounts[email] = {
+        user: legacy.user || { name: "Tamu", email },
+        passHash: null,
+        isGuest: email === "tamu@mahadmoney.local",
+        setup: legacy.setup || null,
+        feeContributions: legacy.feeContributions || {},
+        transactions: Array.isArray(legacy.transactions)
+          ? legacy.transactions.map(t => ({ ...t, cat: migrateCategory(t.cat) }))
+          : []
+      };
+      store.sessionEmail = legacy.user ? email : null;
+      return store;
+    }
+  } catch (e) {}
+  return createEmptyStore();
+}
+
+let store = loadStore();
+
+function saveStore() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+}
+
+function getDaysInMonth(year, monthIndex) {
+  return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+function currentDaysInMonth() {
+  const now = new Date();
+  return getDaysInMonth(now.getFullYear(), now.getMonth());
+}
+
+function isOutflowTx(t) {
+  return !(t.cat === "Tabungan" && !t.isWithdrawal);
+}
+
 let state = loadState();
 let draftSetup = null;
 let catatMode = "cepat";
@@ -62,25 +135,36 @@ let calMonth = nowInit.getMonth();
 let calSelectedDate = null;
 
 function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        user: parsed.user || null,
-        setup: parsed.setup || null,
-        feeContributions: parsed.feeContributions || {},
-        transactions: Array.isArray(parsed.transactions)
-          ? parsed.transactions.map(t => ({ ...t, cat: migrateCategory(t.cat) }))
-          : []
-      };
-    }
-  } catch (e) {}
+  if (store.sessionEmail && store.accounts[store.sessionEmail]) {
+    const acc = store.accounts[store.sessionEmail];
+    return {
+      user: acc.user || null,
+      setup: acc.setup || null,
+      feeContributions: acc.feeContributions || {},
+      transactions: Array.isArray(acc.transactions)
+        ? acc.transactions.map(t => ({ ...t, cat: migrateCategory(t.cat) }))
+        : []
+    };
+  }
   return { user: null, setup: null, feeContributions: {}, transactions: [] };
 }
 
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (state.user && state.user.email) {
+    const key = state.user.email.toLowerCase();
+    const existing = store.accounts[key] || {};
+    store.accounts[key] = {
+      ...existing,
+      user: state.user,
+      setup: state.setup,
+      feeContributions: state.feeContributions,
+      transactions: state.transactions
+    };
+    store.sessionEmail = key;
+  } else {
+    store.sessionEmail = null;
+  }
+  saveStore();
   if (FIREBASE_ENABLED && auth && auth.currentUser && db) {
     db.collection("users").doc(auth.currentUser.uid).set({
       user: state.user,
@@ -101,9 +185,17 @@ async function syncFromCloud(uid) {
       if (d.setup) state.setup = d.setup;
       if (d.feeContributions) state.feeContributions = d.feeContributions;
       if (Array.isArray(d.transactions)) {
-        state.transactions = d.transactions.map(t => ({ ...t, cat: migrateCategory(t.cat) }));
+        const localIds = new Set(state.transactions.map(t => Number(t.id)));
+        const cloudTxs = d.transactions.map(t => ({ ...t, cat: migrateCategory(t.cat) }));
+        const merged = [...cloudTxs];
+        state.transactions.forEach(t => {
+          if (!localIds.has(Number(t.id)) && !cloudTxs.some(ct => Number(ct.id) === Number(t.id))) {
+            merged.push(t);
+          }
+        });
+        state.transactions = merged;
       }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      saveState();
     }
   } catch (e) {}
 }
@@ -153,6 +245,7 @@ function deleteTransactionById(id) {
   if (!target) return;
   if (!confirm(`Hapus transaksi "${target.note}" (${rp(target.amt)})?`)) return;
   state.transactions = state.transactions.filter(t => Number(t.id) !== numId);
+  recalculateAnomalies();
   saveState();
   showAlert(`Transaksi "${target.note}" dihapus. Silakan tulis ulang bila perlu.`, "highlight-teal");
   const activeSec = document.querySelector(".screen:not([hidden])");
@@ -213,7 +306,7 @@ function net() {
 }
 
 function limitHarian() {
-  return Math.max(0, Math.round(net() / 30));
+  return Math.max(0, Math.round(net() / currentDaysInMonth()));
 }
 
 function target503020Monthly() {
@@ -227,16 +320,17 @@ function target503020Monthly() {
 
 function target503020Daily() {
   const m = target503020Monthly();
+  const days = currentDaysInMonth();
   return {
-    Kebutuhan: Math.round(m.Kebutuhan / 30),
-    Keinginan: Math.round(m.Keinginan / 30),
-    Tabungan: Math.round(m.Tabungan / 30)
+    Kebutuhan: Math.round(m.Kebutuhan / days),
+    Keinginan: Math.round(m.Keinginan / days),
+    Tabungan: Math.round(m.Tabungan / days)
   };
 }
 
 function spentOn(dateStr) {
   return state.transactions
-    .filter(t => t.tx_date === dateStr)
+    .filter(t => t.tx_date === dateStr && isOutflowTx(t))
     .reduce((s, t) => s + parseMoney(t.amt), 0);
 }
 
@@ -274,17 +368,15 @@ function totalTabunganBalance() {
 }
 
 function balance() {
-  const spent = monthTransactions().reduce((s, t) => s + parseMoney(t.amt), 0);
+  const spent = monthTransactions().filter(isOutflowTx).reduce((s, t) => s + parseMoney(t.amt), 0);
   return net() - spent;
 }
 
 function avg7() {
-  const recent = weekTransactions();
+  const recent = weekTransactions().filter(isOutflowTx);
   if (!recent.length) return 0;
-  const earliest = recent.reduce((m, t) => (t.tx_date < m ? t.tx_date : m), recent[0].tx_date);
   const sum = recent.reduce((s, t) => s + parseMoney(t.amt), 0);
-  const days = Math.floor((new Date(todayStr() + "T00:00:00") - new Date(earliest + "T00:00:00")) / 86400000) + 1;
-  return sum / Math.max(1, days);
+  return sum / 7;
 }
 
 function forecastDate() {
@@ -303,11 +395,21 @@ function anomaly(cat, amt) {
   return amt > 2 * avg ? Math.round(avg) : null;
 }
 
+function recalculateAnomalies() {
+  state.transactions.forEach(t => {
+    if (t.isWithdrawal) { t.anom = 0; return; }
+    const others = state.transactions.filter(x => x.id !== t.id && x.cat === t.cat && !x.isWithdrawal);
+    if (others.length < 2) { t.anom = 0; return; }
+    const avg = others.reduce((s, x) => s + parseMoney(x.amt), 0) / others.length;
+    t.anom = parseMoney(t.amt) > 2 * avg ? 1 : 0;
+  });
+}
+
 // ---- Parser Transaksi Cepat ----
 function detectCategory(text) {
   const t = text.toLowerCase();
   if (/\b(nabung|tabung|tabungan|celengan|simpan|deposito|reksadana|emas|investasi)\b/.test(t)) return "Tabungan";
-  if (/\b(jajan|boba|kopi|es|snack|cemilan|nongkrong|game|topup|skin|baju|kaos|sepatu|aksesoris|hiburan|nonton|tiket|hadiah)\b/.test(t)) return "Keinginan";
+  if (/\b(jajan|boba|kopi|es|snack|cemilan|nongkrong|nongki|cafe|kafe|game|topup|skin|baju|kaos|sepatu|aksesoris|hiburan|nonton|bioskop|netflix|spotify|tiket|hadiah|kado|jalan)\b/.test(t)) return "Keinginan";
   return "Kebutuhan";
 }
 
@@ -419,7 +521,7 @@ function updateSetup1Preview() {
   let sumFee = 0;
   document.querySelectorAll(".fee-input").forEach(inp => { sumFee += parseMoney(inp.value); });
   const sisa = Math.max(0, saku - sumFee);
-  const daily = Math.round(sisa / 30);
+  const daily = Math.round(sisa / currentDaysInMonth());
 
   document.getElementById("setup1-net-saku").textContent = rp(sisa);
   document.getElementById("setup1-daily").innerHTML = `${rp(daily)} <small>/ hari</small>`;
@@ -445,7 +547,7 @@ function renderSetup2() {
   if (!draftSetup) return go("setup1");
   const sumFee = Object.values(draftSetup.fees).reduce((a, b) => a + parseMoney(b), 0);
   const sisa = Math.max(0, draftSetup.saku - sumFee);
-  const daily = Math.round(sisa / 30);
+  const daily = Math.round(sisa / currentDaysInMonth());
 
   document.getElementById("setup2-total-fee").textContent = rp(sumFee);
   document.getElementById("setup2-checklist").innerHTML = FEES_META.map(f => `
@@ -671,8 +773,14 @@ function renderRiwayatTowerChart(ym, monthTx, filter) {
     }
   });
 
-  const sortedDays = Object.entries(dailyMap).sort((a, b) => a[0].localeCompare(b[0]));
-  if (!sortedDays.length) {
+  const totalDays = getDaysInMonth(calYear, calMonth);
+  const sortedDays = [];
+  for (let d = 1; d <= totalDays; d++) {
+    const dStr = `${ym}-${String(d).padStart(2, "0")}`;
+    sortedDays.push([dStr, dailyMap[dStr] || 0]);
+  }
+  const hasAny = sortedDays.some(([, v]) => v > 0);
+  if (!hasAny) {
     if (maxLbl) maxLbl.textContent = "Max: Rp 0";
     if (subLbl) subLbl.textContent = `Belum ada uang keluar tercatat pada ${MONTH_NAMES[calMonth]} ${calYear}`;
     wrap.innerHTML = `<div class="mute-xs" style="margin:auto">Belum ada data pengeluaran harian pada bulan ini.</div>`;
@@ -685,15 +793,16 @@ function renderRiwayatTowerChart(ym, monthTx, filter) {
   if (subLbl) subLbl.textContent = `Klik menara tanggal untuk memfilter transaksi (${MONTH_NAMES[calMonth]} ${calYear})`;
 
   wrap.innerHTML = sortedDays.map(([dateStr, amt]) => {
-    const pct = Math.max(8, Math.round((amt / maxVal) * 100));
+    const pct = amt > 0 ? Math.max(10, Math.round((amt / maxVal) * 100)) : 3;
     const dayNum = dateStr.slice(-2);
     const overCls = lim > 0 && amt > lim ? " over-limit" : "";
     const activeCls = calSelectedDate === dateStr ? " active-day" : "";
-    const shortAmt = amt >= 1000000 ? `${(amt / 1000000).toFixed(1)}jt` : (amt >= 1000 ? `${Math.round(amt / 1000)}rb` : String(amt));
+    const emptyCls = amt === 0 ? " is-empty" : "";
+    const shortAmt = amt === 0 ? "" : (amt >= 1000000 ? `${(amt / 1000000).toFixed(1)}jt` : (amt >= 1000 ? `${Math.round(amt / 1000)}rb` : String(amt)));
     return `
       <div class="tower-col" title="${dateStr}: Keluar ${rp(amt)}">
         <span class="tower-val-top">${shortAmt}</span>
-        <button type="button" class="tower-bar-btn${overCls}${activeCls}" data-tower-date="${dateStr}" style="height:${pct}%" aria-label="Tanggal ${dateStr}, keluar ${rp(amt)}"></button>
+        <button type="button" class="tower-bar-btn${overCls}${activeCls}${emptyCls}" data-tower-date="${dateStr}" style="height:${pct}%" aria-label="Tanggal ${dateStr}, keluar ${rp(amt)}"></button>
         <span class="tower-date-lbl">${dayNum}</span>
       </div>
     `;
@@ -709,7 +818,7 @@ function renderRiwayat() {
   renderRiwayatTowerChart(ym, mTx, filter);
   let baseTx = calSelectedDate ? state.transactions.filter(t => t.tx_date === calSelectedDate) : mTx;
   document.getElementById("riw-period-label").textContent = calSelectedDate ? `TANGGAL ${calSelectedDate}` : `${MONTH_NAMES[calMonth].toUpperCase()} ${calYear}`;
-  document.getElementById("riw-month-total").textContent = rp(baseTx.reduce((s, t) => s + parseMoney(t.amt), 0));
+  document.getElementById("riw-month-total").textContent = rp(baseTx.filter(isOutflowTx).reduce((s, t) => s + parseMoney(t.amt), 0));
   document.getElementById("riw-anom-count").textContent = `${baseTx.filter(t => t.anom === 1).length} TINGGI`;
   let rows = [...baseTx].reverse();
   if (filter === "Janggal") rows = rows.filter(t => t.anom === 1);
@@ -764,7 +873,7 @@ function renderTrendProjectionSvg() {
   let runningSpent = 0;
   for (let d = 1; d <= currentDay; d++) {
     const dStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    runningSpent += mTx.filter(t => t.tx_date === dStr).reduce((s, t) => s + parseMoney(t.amt), 0);
+    runningSpent += mTx.filter(t => t.tx_date === dStr && isOutflowTx(t)).reduce((s, t) => s + parseMoney(t.amt), 0);
     cumSpentByDay.push({ day: d, bal: startNet - runningSpent });
   }
   const pace = avg7() > 0 ? avg7() : (runningSpent / Math.max(1, currentDay));
@@ -796,7 +905,11 @@ function renderStatistik() {
   if (curBal < 0) { statusPill.textContent = "DEFISIT"; statusPill.style.background = "#FEE2E2"; statusPill.style.color = "#B91C1C"; }
   else if (a7 > lim && lim > 0) { statusPill.textContent = "WASPADA"; statusPill.style.background = "#FDECE7"; statusPill.style.color = "#E76F51"; }
   else { statusPill.textContent = "AMAN"; statusPill.style.background = "#E0F5F1"; statusPill.style.color = "#0f5c52"; }
-  document.getElementById("stat-forecast-title").textContent = fc ? `Perkiraan saldo cukup sampai tanggal ${fc.getDate()}` : "Estimasi aman sampai akhir bulan";
+  document.getElementById("stat-forecast-title").textContent = curBal < 0
+    ? `Saldo defisit ${rp(Math.abs(curBal))}`
+    : (curBal === 0
+      ? "Saldo bebas sudah habis"
+      : (fc ? `Perkiraan saldo cukup sampai tanggal ${fc.getDate()}` : "Estimasi aman sampai akhir bulan"));
   document.getElementById("stat-forecast-desc").textContent = a7 > 0 ? `Rata-rata ${rp(a7)}/hari vs limit ${rp(lim)}/hari • Sisa saldo bebas ${rp(curBal)}.` : `Sisa saldo bebas ${rp(curBal)} • Catat transaksi untuk melihat prediksi.`;
   document.getElementById("stat-limit-label").textContent = `Limit ${rp(lim)}`;
   document.getElementById("stat-donut-wrap").innerHTML = renderDonutSvg(activeTx);
@@ -852,11 +965,14 @@ function renderDana() {
           <strong class="teal-xs">${fPct}%</strong>
         </div>
         <div class="prog-track" style="height:7px"><i style="width:${fPct}%"></i></div>
-        ${!isDone ? `<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+          ${!isDone ? `
           <button type="button" class="btn-chip-add" data-quick-fee="${f.name}" data-quick-amt="10000">+10rb</button>
           <button type="button" class="btn-chip-add" data-quick-fee="${f.name}" data-quick-amt="20000">+20rb</button>
           <button type="button" class="btn-chip-add" data-quick-fee="${f.name}" data-quick-amt="${rem}">Lunasi (${rp(rem)})</button>
-        </div>` : `<div class="mute-xs" style="margin-top:8px">Sudah terpenuhi penuh bulan ini.</div>`}
+          ` : `<span class="mute-xs" style="align-self:center">Terpenuhi penuh bulan ini.</span>`}
+          ${col > 0 ? `<button type="button" class="btn-del-mini" data-reset-fee="${f.name}">Reset</button>` : ""}
+        </div>
       </div>
     `;
   }).join("");
@@ -868,6 +984,13 @@ function addFeeContribution(feeName, amt) {
   saveState();
   renderDana();
   showAlert(`Berhasil menyetor ${rp(amt)} ke ${feeName}!`, "highlight-teal");
+}
+
+function resetFeeContribution(feeName) {
+  state.feeContributions[feeName] = 0;
+  saveState();
+  renderDana();
+  showAlert(`Catatan setoran ${feeName} telah direset ke Rp 0.`, "highlight-teal");
 }
 
 function renderTabungan() {
@@ -916,23 +1039,49 @@ document.getElementById("form-login").addEventListener("submit", async e => {
   e.preventDefault();
   const email = document.getElementById("login-id").value.trim().toLowerCase();
   const pass = document.getElementById("login-pass").value;
+  if (!email || !pass) return showAlert("Email dan kata sandi wajib diisi.");
   try {
     if (FIREBASE_ENABLED && auth) {
       const cred = await auth.signInWithEmailAndPassword(email, pass);
+      store.sessionEmail = email;
+      state = loadState();
       state.user = { uid: cred.user.uid, name: cred.user.displayName || email.split("@")[0], email: cred.user.email };
       await syncFromCloud(cred.user.uid);
     } else {
-      state.user = state.user || { name: email.split("@")[0], email };
-      state.user.email = email;
+      const acc = store.accounts[email];
+      if (!acc || acc.isGuest) {
+        return showAlert("Akun belum terdaftar. Silakan klik 'Registrasi Akun' terlebih dahulu atau gunakan Mode Tamu.");
+      }
+      if (!acc.passHash) {
+        return showAlert("Akun ini belum memiliki kata sandi. Silakan daftar ulang lewat menu Registrasi Akun.");
+      }
+      const inputHash = await hashPassword(pass);
+      if (inputHash !== acc.passHash) {
+        return showAlert("Kata sandi salah. Periksa kembali kata sandi kamu.");
+      }
+      store.sessionEmail = email;
+      state = loadState();
     }
     saveState();
+    document.getElementById("login-pass").value = "";
     go(state.setup ? "beranda" : "lobby");
   } catch (err) { showAlert("Gagal masuk: " + (err.message || "Periksa email & sandi.")); }
 });
 
 document.getElementById("btn-guest-mode").addEventListener("click", () => {
-  state.user = state.user || { name: "Ahmad Fauzi", email: "ahmad@email.com" };
-  saveState(); go(state.setup ? "beranda" : "lobby");
+  const guestEmail = "tamu@mahadmoney.local";
+  if (!store.accounts[guestEmail]) {
+    store.accounts[guestEmail] = {
+      user: { name: "Pengguna Tamu", email: guestEmail },
+      passHash: null,
+      isGuest: true,
+      ...emptyUserData()
+    };
+  }
+  store.sessionEmail = guestEmail;
+  state = loadState();
+  saveStore();
+  go(state.setup ? "beranda" : "lobby");
 });
 document.getElementById("btn-to-register").addEventListener("click", () => go("register"));
 document.getElementById("link-lupa").addEventListener("click", e => { e.preventDefault(); go("register"); });
@@ -944,14 +1093,32 @@ document.getElementById("form-register").addEventListener("submit", async e => {
   const email = document.getElementById("reg-email").value.trim().toLowerCase();
   const pass = document.getElementById("reg-pass").value;
   if (!name || !email) return showAlert("Nama dan email wajib diisi.");
+  if (pass.length < 6) return showAlert("Kata sandi minimal 6 karakter.");
   try {
     if (FIREBASE_ENABLED && auth) {
       const cred = await auth.createUserWithEmailAndPassword(email, pass);
       await cred.user.updateProfile({ displayName: name });
       await cred.user.sendEmailVerification();
-      state.user = { uid: cred.user.uid, name, email };
-    } else { state.user = { name, email }; }
-    saveState(); go("lobby");
+      store.accounts[email] = { user: { uid: cred.user.uid, name, email }, passHash: null, isGuest: false, ...emptyUserData() };
+      store.sessionEmail = email;
+      state = loadState();
+    } else {
+      if (store.accounts[email] && store.accounts[email].passHash) {
+        return showAlert("Email ini sudah terdaftar. Silakan kembali ke halaman Masuk.");
+      }
+      const passHash = await hashPassword(pass);
+      store.accounts[email] = {
+        user: { name, email },
+        passHash,
+        isGuest: false,
+        ...emptyUserData()
+      };
+      store.sessionEmail = email;
+      state = loadState();
+    }
+    saveState();
+    document.getElementById("reg-pass").value = "";
+    go("lobby");
   } catch (err) { showAlert("Gagal daftar: " + err.message); }
 });
 
@@ -970,7 +1137,13 @@ document.getElementById("btn-confirm-lock").addEventListener("click", () => { if
 document.getElementById("btn-goto-tabungan").addEventListener("click", () => go("tabungan"));
 document.getElementById("btn-goto-dana").addEventListener("click", () => go("dana"));
 document.getElementById("btn-logout").addEventListener("click", async () => {
-  if (confirm("Keluar ke layar Masuk?")) { if (FIREBASE_ENABLED && auth) await auth.signOut().catch(() => {}); go("login"); }
+  if (confirm("Keluar dari akun ini?")) {
+    if (FIREBASE_ENABLED && auth) await auth.signOut().catch(() => {});
+    store.sessionEmail = null;
+    saveStore();
+    state = { user: null, setup: null, feeContributions: {}, transactions: [] };
+    go("login");
+  }
 });
 document.getElementById("bottom-nav").addEventListener("click", e => {
   const link = e.target.closest("a[data-page]"); if (!link) return; e.preventDefault(); go(link.dataset.page);
@@ -1093,6 +1266,10 @@ document.getElementById("dana-cards-list").addEventListener("click", e => {
 document.getElementById("btn-tabungan-back").addEventListener("click", () => go("beranda"));
 document.getElementById("form-tabungan-aksi").addEventListener("submit", e => { e.preventDefault(); addSavingEntry(false); });
 document.getElementById("btn-tab-tarik").addEventListener("click", () => addSavingEntry(true));
+document.getElementById("dana-cards-list").addEventListener("click", e => {
+  const rFee = e.target.closest("[data-reset-fee]");
+  if (rFee) resetFeeContribution(rFee.dataset.resetFee);
+});
 
 bindStaticMoneyInputs();
 go(state.user ? (state.setup ? "beranda" : "lobby") : "login");

@@ -360,3 +360,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);ba
 .tower-bar-btn.over-limit{background:linear-gradient(180deg, #E76F51 0%, #C2410C 100%)}
 .tower-bar-btn.active-day{outline:2px solid var(--navy);outline-offset:2px}
 .tower-date-lbl{font-size:.68rem;font-weight:700;color:var(--navy);line-height:1.1}
+
+/* Perbaikan tampilan hari kosong pada menara pengeluaran */
+.tower-bar-btn.is-empty { background: #E2E8F0; opacity: 0.65; }
