@@ -2,12 +2,13 @@
 // KONFIGURASI FIREBASE (OPSIONAL — AMAN DI JALANKAN DI XAMPP / LOKAL)
 // =========================================================================
 const FIREBASE_CONFIG = {
-  apiKey: "ISI_API_KEY_FIREBASE",
-  authDomain: "ISI_PROJECT_ID.firebaseapp.com",
-  projectId: "ISI_PROJECT_ID",
-  storageBucket: "ISI_PROJECT_ID.appspot.com",
-  messagingSenderId: "ISI_SENDER_ID",
-  appId: "ISI_APP_ID"
+  apiKey: "AIzaSyCXfJW_WoKvnZxr695D6wzMxuZGpSklq_4",
+  authDomain: "mahadmoney.firebaseapp.com",
+  projectId: "mahadmoney",
+  storageBucket: "mahadmoney.firebasestorage.app",
+  messagingSenderId: "647939770683",
+  appId: "1:647939770683:web:a3b7a795ad1905e38c8f1e",
+  measurementId: "G-BRSJZ6VFD4"
 };
 
 let auth = null;
